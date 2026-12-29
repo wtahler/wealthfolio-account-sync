@@ -625,6 +625,10 @@ async function syncSnapTradeAccounts(
         currency,
       );
       outcome.skippedRows = skipped.length;
+      const unsafeSkipped = skipped.filter(s => !s.reason.includes("sweep"));
+      if (unsafeSkipped.length > 0) {
+        throw new Error(`SnapTrade mapping blocked ${unsafeSkipped.length} transactions: ${unsafeSkipped[0].reason}; checkpoint unchanged`);
+      }
       if (skipped.length > 0) {
         outcome.note = `${skipped.length} row(s) skipped — e.g. ${skipped[0].reason}`;
       }
