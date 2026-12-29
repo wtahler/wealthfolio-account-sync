@@ -229,6 +229,7 @@ export function mapSnapTradeActivities(
           }),
         );
         break;
+      case "ADVISOR FEE":
       case "FEE":
         rows.push(
           row(activity, wfAccountId, fallbackCurrency, n, "FEE", "", {
@@ -237,9 +238,13 @@ export function mapSnapTradeActivities(
         );
         break;
       case "TRANSFER":
+      case "ROLLOVER (INCOMING)":
       case "EXTERNAL_ASSET_TRANSFER_IN":
       case "EXTERNAL_ASSET_TRANSFER_OUT": {
-        const inbound = type === "EXTERNAL_ASSET_TRANSFER_IN" || units > 0;
+        const inbound =
+          type === "ROLLOVER (INCOMING)" ||
+          type === "EXTERNAL_ASSET_TRANSFER_IN" ||
+          (type !== "EXTERNAL_ASSET_TRANSFER_OUT" && units > 0);
         if (symbol && absUnits > 0) {
           rows.push(
             row(
