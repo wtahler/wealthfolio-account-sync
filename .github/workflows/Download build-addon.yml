@@ -1,0 +1,59 @@
+name: Build Wealthfolio add-on
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check TypeScript
+        run: pnpm exec tsc --noEmit
+
+      - name: Bundle add-on
+        run: pnpm bundle
+
+      - name: Locate installable ZIP
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p upload
+          mapfile -d '' zips < <(find . -type f -name '*.zip' -not -path './node_modules/*' -not -path './upload/*' -print0)
+          if [ "${#zips[@]}" -ne 1 ]; then
+            printf 'Expected exactly one add-on ZIP; found %s\n' "${#zips[@]}"
+            printf '%s\n' "${zips[@]}"
+            exit 1
+          fi
+          cp -- "${zips[0]}" upload/
+
+      - name: Upload installable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: wealthfolio-account-sync
+          path: upload/*.zip
+          if-no-files-found: error
+          retention-days: 14
