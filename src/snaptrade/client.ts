@@ -137,13 +137,17 @@ export class SnapTradeClient {
   }
 
   async listAccounts(): Promise<SnapTradeAccount[]> {
-    return this.request<SnapTradeAccount[]>("GET", "/api/v1/accounts");
+    const response = await this.request<{
+      results: SnapTradeAccount[];
+    }>("GET", "/accounts/all");
+  
+    return response.results;
   }
 
   async listAuthorizations(): Promise<SnapTradeAuthorization[]> {
     return this.request<SnapTradeAuthorization[]>(
       "GET",
-      "/api/v1/authorizations",
+      "/authorizations",
     );
   }
 
@@ -158,7 +162,7 @@ export class SnapTradeClient {
   async createPortalUrl(): Promise<SnapTradeLoginResponse> {
     return this.request<SnapTradeLoginResponse>(
       "POST",
-      "/api/v1/snapTrade/login",
+      "/snapTrade/login",
     );
   }
 
