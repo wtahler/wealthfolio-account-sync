@@ -1,5 +1,4 @@
-/** SnapTrade API response shapes (only the fields the addon consumes). */
-
+/** Normalized SnapTrade shapes consumed by the existing Wealthfolio mapper. */
 export interface SnapTradeAccount {
   id: string;
   brokerage_authorization: string;
@@ -8,25 +7,16 @@ export interface SnapTradeAccount {
   institution_name?: string | null;
   raw_type?: string | null;
   status?: string | null;
-  balance?: {
-    total?: { amount?: number | null; currency?: string | null } | null;
-  } | null;
-  sync_status?: {
-    transactions?: {
-      first_transaction_date?: string | null;
-      last_successful_sync?: string | null;
-    } | null;
-  } | null;
+  balance?: { total?: { amount?: number | null; currency?: string | null } | null } | null;
+  sync_status?: { transactions?: { first_transaction_date?: string | null; last_successful_sync?: string | null } | null } | null;
   meta?: Record<string, unknown> | null;
 }
-
 export interface SnapTradeAuthorization {
   id: string;
   disabled?: boolean;
   type?: string;
   brokerage?: { name?: string | null; slug?: string | null } | null;
 }
-
 export interface SnapTradeSymbol {
   symbol?: string | null;
   raw_symbol?: string | null;
@@ -34,7 +24,6 @@ export interface SnapTradeSymbol {
   currency?: { code?: string | null } | null;
   type?: { code?: string | null } | null;
 }
-
 export interface SnapTradeActivity {
   id: string;
   type: string;
@@ -50,8 +39,6 @@ export interface SnapTradeActivity {
   description?: string | null;
   institution?: string | null;
 }
-
-/** Note the nesting: position.symbol.symbol is the SnapTradeSymbol. */
 export interface SnapTradePosition {
   symbol?: { symbol?: SnapTradeSymbol | null } | null;
   units?: number | null;
@@ -60,7 +47,6 @@ export interface SnapTradePosition {
   cash_equivalent?: boolean | null;
   currency?: { code?: string | null } | null;
 }
-
 export interface SnapTradeLoginResponse {
   redirectURI: string;
   sessionId?: string;
