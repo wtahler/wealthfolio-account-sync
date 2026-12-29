@@ -126,7 +126,10 @@ export function mapSnapTradeActivities(
         if (!symbol || absUnits === 0) {
           skipped.push({
             id: activity.id,
-            reason: `${type} without symbol/units`,
+            reason:
+              `${type}: symbol=${symbol || "(missing)"}, ` +
+              `units=${units}, amount=${activity.amount ?? "null"}, ` +
+              `price=${activity.price ?? "null"}`,
           });
           break;
         }
