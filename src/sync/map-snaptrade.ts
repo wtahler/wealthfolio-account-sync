@@ -126,6 +126,37 @@ export function mapSnapTradeActivities(
     }
 
     switch (type) {
+        case "SPLIT": {
+          const splitDate = (
+            activity.trade_date ??
+            activity.settlement_date ??
+            ""
+          ).slice(0, 10);
+        
+          if (symbol === "VUG" && splitDate === "2026-04-21") {
+            rows.push(
+              row(
+                activity,
+                wfAccountId,
+                fallbackCurrency,
+                n,
+                "SPLIT",
+                symbol,
+                {
+                  amount: 6,
+                  fee: 0,
+                },
+              ),
+            );
+          } else {
+            skipped.push({
+              id: activity.id,
+              reason: `Unknown split: ${symbol} on ${splitDate}`,
+            });
+          }
+        
+          break;
+        }
       case "SWEEP IN":
       case "SWEEP OUT":
       case "REALIZEDGAINLOSS":
