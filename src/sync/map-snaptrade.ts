@@ -94,7 +94,20 @@ export function mapSnapTradeActivities(
           : 0;
     const n = rows.length + 1;
     const type = activity.type.toUpperCase();
-
+// Vanguard settlement-fund reinvestment entries without share quantities.
+// Do not interpret these as investment purchases.
+    if (
+      type === "REI" &&
+      symbol === "VMFXX" &&
+      units === 0 &&
+      price === 0
+    ) {
+      skipped.push({
+        id: activity.id,
+        reason: `money-market sweep (${symbol}, zero-unit REI)`,
+      });
+      continue;
+    }
     if (
       (type === "BUY" ||
         type === "SELL" ||
