@@ -113,6 +113,14 @@ export function mapSnapTradeActivities(
     }
 
     switch (type) {
+      case "SWEEP IN":
+      case "SWEEP OUT":
+      case "REALIZEDGAINLOSS":
+        skipped.push({
+          id: activity.id,
+          reason: `internal accounting: ${type}`,
+        });
+        break;
       case "BUY":
       case "REI": // dividend reinvestment is a buy funded by the dividend row
         if (!symbol || absUnits === 0) {
