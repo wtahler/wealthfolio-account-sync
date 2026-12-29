@@ -34,10 +34,19 @@ function normalizeAccount(raw: unknown): SnapTradeAccount {
   const name = text(a.display_name) ?? text(a.name) ?? text(a.masked_account_number) ?? id;
   const connection = text(a.connection_id) ?? text(a.brokerage_authorization);
   if (!connection) throw new Error(`SnapTrade account ${id} missing connection_id`);
-  const netValue = decimal(a.net_value, `account ${id} net_value`);
+  const netValue = obj(a.net_value);
+  const netAmount = decimal(
+    netValue.amount,
+    `account ${id} net_value.amount`,
+  );
   const legacyBalance = obj(a.balance);
   const legacyTotal = obj(legacyBalance.total);
-  const totalCurrency = text(obj(a.currency).code) ?? text(a.currency) ?? text(legacyTotal.currency) ?? "USD";
+  const totalCurrency =
+    text(netValue.currency) ??
+    text(obj(a.currency).code) ??
+    text(a.currency) ??
+    text(legacyTotal.currency) ??
+    "USD";
   const sync = obj(a.sync_status);
   const transactions = obj(sync.transactions);
   const institution = obj(a.institution);
@@ -47,7 +56,7 @@ function normalizeAccount(raw: unknown): SnapTradeAccount {
     institution_name: text(a.institution_name) ?? text(institution.name),
     raw_type: text(a.raw_type) ?? text(a.kind),
     status: text(a.status),
-    balance: { total: { amount: netValue ?? decimal(legacyTotal.amount, `account ${id} balance`), currency: totalCurrency } },
+    balance: { total: { amount: netAmount ?? decimal(legacyTotal.amount, `account ${id} balance`), currency: totalCurrency } },
     sync_status: { transactions: {
       first_transaction_date: text(transactions.first_transaction_date),
       last_successful_sync: text(transactions.last_successful_sync),
