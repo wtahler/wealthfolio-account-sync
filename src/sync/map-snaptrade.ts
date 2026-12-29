@@ -154,6 +154,10 @@ export function mapSnapTradeActivities(
           }),
         );
         break;
+      case "CAPITAL GAIN (LT)":
+      case "CAPITAL GAIN (ST)":
+      case "CAPITAL_GAINS_LONG":
+      case "CAPITAL_GAINS_SHORT":
       case "DIVIDEND":
       case "STOCK_DIVIDEND":
         if (type === "STOCK_DIVIDEND" && symbol && absUnits > 0) {
