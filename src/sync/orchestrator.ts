@@ -625,7 +625,11 @@ async function syncSnapTradeAccounts(
         currency,
       );
       outcome.skippedRows = skipped.length;
-      const unsafeSkipped = skipped.filter(s => !s.reason.includes("sweep"));
+      const unsafeSkipped = skipped.filter(
+        (s) =>
+          !s.reason.includes("sweep") &&
+          !s.reason.startsWith("internal accounting:"),
+      );
       if (unsafeSkipped.length > 0) {
         throw new Error(`SnapTrade mapping blocked ${unsafeSkipped.length} transactions: ${unsafeSkipped[0].reason}; checkpoint unchanged`);
       }
