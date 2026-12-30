@@ -1,7 +1,7 @@
 import type { AddonContext } from "@wealthfolio/addon-sdk";
 
 const TSP_URL =
-  "https://www.tsp.gov/data/fund-price-history.csv";
+  "https://raw.githubusercontent.com/CAshad0w/tsp-share-price-history/main/data/tsp-share-price-history.csv";
 
 interface TspPrice {
   date: string;
