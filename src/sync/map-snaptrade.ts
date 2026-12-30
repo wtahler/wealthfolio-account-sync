@@ -320,6 +320,16 @@ export function mapSnapTradeActivities(
  * positions as one cash DEPOSIT anchor — mirrors the Plaid investment
  * baseline logic with `[snaptrade:baseline:…]` markers.
  */
+/**
+ * Build opening positions that reconcile current SnapTrade holdings
+ * with imported transaction history.
+ *
+ * Supports stock splits by treating the transaction history as:
+ *
+ *   currentUnits = openingUnits * multiplier + netActivity
+ *
+ * Opening units are calculated by solving that equation.
+ */
 export function buildSnapTradeBaseline(
   positions: SnapTradePosition[],
   rows: ActivityImport[],
@@ -329,55 +339,160 @@ export function buildSnapTradeBaseline(
   earliestDate: string | null,
 ): ActivityImport[] {
   const anchorDate = earliestDate
-    ? new Date(new Date(`${earliestDate}T00:00:00Z`).getTime() - 86400_000)
+    ? new Date(
+        new Date(`${earliestDate}T00:00:00Z`).getTime() -
+          86400_000,
+      )
         .toISOString()
         .slice(0, 10)
     : new Date().toISOString().slice(0, 10);
 
-  const netUnits = new Map<string, number>();
-  for (const r of rows) {
-    const sym = (r.symbol ?? "").trim();
-    if (!sym) continue;
-    const qty = Number(r.quantity ?? 0);
-    if (r.activityType === "BUY" || r.activityType === "TRANSFER_IN") {
-      netUnits.set(sym, (netUnits.get(sym) ?? 0) + qty);
-    } else if (r.activityType === "SELL" || r.activityType === "TRANSFER_OUT") {
-      netUnits.set(sym, (netUnits.get(sym) ?? 0) - qty);
+  interface PositionCalculation {
+    multiplier: number;
+    netActivity: number;
+  }
+
+  const calculations = new Map<string, PositionCalculation>();
+
+  // Process activities in chronological order.
+  const sortedRows = [...rows].sort((a, b) =>
+    String(a.date ?? "").localeCompare(String(b.date ?? "")),
+  );
+
+  for (const activity of sortedRows) {
+    const symbol = (activity.symbol ?? "").trim();
+
+    if (!symbol) continue;
+
+    const calculation = calculations.get(symbol) ?? {
+      multiplier: 1,
+      netActivity: 0,
+    };
+
+    const quantity = Number(activity.quantity ?? 0);
+
+    switch (activity.activityType) {
+      case "BUY":
+      case "TRANSFER_IN":
+        calculation.netActivity += quantity;
+        break;
+
+      case "SELL":
+      case "TRANSFER_OUT":
+        calculation.netActivity -= quantity;
+        break;
+
+      case "SPLIT": {
+        const ratio = Number(activity.amount ?? 0);
+
+        if (!Number.isFinite(ratio) || ratio <= 0) {
+          throw new Error(
+            `Invalid split ratio for ${symbol}: ${ratio}`,
+          );
+        }
+
+        calculation.multiplier *= ratio;
+        calculation.netActivity *= ratio;
+
+        break;
+      }
     }
+
+    calculations.set(symbol, calculation);
   }
 
   const baseline: ActivityImport[] = [];
+
   let cashAnchor = 0;
+
   for (const position of positions) {
-    const sym = (position.symbol?.symbol?.symbol ?? "").trim();
-    const units = position.units ?? 0;
-    if (units <= 0) continue;
+    const symbol = (
+      position.symbol?.symbol?.symbol ?? ""
+    ).trim();
+
+    const currentUnits = position.units ?? 0;
+
+    if (currentUnits <= 0) continue;
+
+    // Preserve existing cash-equivalent handling.
     if (
       position.cash_equivalent ||
-      (sym && (SWEEP_PATTERN.test(sym) || FDIC_SWEEP_PATTERN.test(sym)))
+      (symbol &&
+        (SWEEP_PATTERN.test(symbol) ||
+          FDIC_SWEEP_PATTERN.test(symbol)))
     ) {
-      cashAnchor += units * (position.price ?? 1);
+      cashAnchor += currentUnits * (position.price ?? 1);
       continue;
     }
-    if (!sym) continue;
-    const remainder = units - (netUnits.get(sym) ?? 0);
-    if (remainder <= 1e-6) continue;
+
+    if (!symbol) continue;
+
+    const calculation = calculations.get(symbol) ?? {
+      multiplier: 1,
+      netActivity: 0,
+    };
+
+    if (
+      !Number.isFinite(calculation.multiplier) ||
+      calculation.multiplier <= 0 ||
+      !Number.isFinite(calculation.netActivity)
+    ) {
+      throw new Error(
+        `Invalid baseline calculation for ${symbol}`,
+      );
+    }
+
+    // Solve:
+    // current = opening * multiplier + netActivity
+    const openingUnits =
+      (currentUnits - calculation.netActivity) /
+      calculation.multiplier;
+
+    if (!Number.isFinite(openingUnits)) {
+      throw new Error(
+        `Non-finite opening quantity for ${symbol}`,
+      );
+    }
+
+    // Allow small floating-point differences.
+    const tolerance = Math.max(
+      1e-6,
+      Math.abs(currentUnits) * 1e-8,
+    );
+
+    if (openingUnits < -tolerance) {
+      throw new Error(
+        `Cannot reconcile ${symbol}: calculated opening ` +
+        `quantity ${openingUnits} is negative. ` +
+        `Current holdings: ${currentUnits}`,
+      );
+    }
+
+    if (openingUnits <= tolerance) continue;
+
     baseline.push({
       accountId: wfAccountId,
-      currency: position.currency?.code ?? fallbackCurrency,
+      currency:
+        position.currency?.code ?? fallbackCurrency,
       activityType: "TRANSFER_IN",
       date: anchorDate,
-      symbol: sym,
-      quantity: remainder,
-      unitPrice: position.average_purchase_price ?? position.price ?? 0,
+      symbol,
+      quantity: openingUnits,
+      unitPrice:
+        position.average_purchase_price ??
+        position.price ??
+        0,
       fee: 0,
-      comment: `Baseline position [snaptrade:baseline:${snapAccountId}:${sym}]`,
+      comment:
+        `Baseline position ` +
+        `[snaptrade:baseline:${snapAccountId}:${symbol}]`,
       lineNumber: 0,
       isValid: false,
       isDraft: false,
     });
   }
 
+  // Preserve existing cash baseline behavior.
   if (cashAnchor > 0.01) {
     baseline.push({
       accountId: wfAccountId,
@@ -387,7 +502,9 @@ export function buildSnapTradeBaseline(
       symbol: "",
       amount: Math.round(cashAnchor * 100) / 100,
       fee: 0,
-      comment: `Baseline cash [snaptrade:baseline:${snapAccountId}:cash]`,
+      comment:
+        `Baseline cash ` +
+        `[snaptrade:baseline:${snapAccountId}:cash]`,
       lineNumber: 0,
       isValid: false,
       isDraft: false,
