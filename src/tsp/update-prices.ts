@@ -77,6 +77,15 @@ export async function updateTspPrice(
   }
 
   const latest = parseTspCsv(response.body);
+  const ageDays =
+    (Date.now() - new Date(`${latest.date}T00:00:00Z`).getTime()) /
+    86_400_000;
+  
+  if (ageDays > 5) {
+    throw new Error(
+      `TSP mirror is stale: latest price is from ${latest.date}`,
+    );
+  }
 
   // Find TSPC among the user's existing holdings.
   const accounts = await ctx.api.accounts.getAll();
