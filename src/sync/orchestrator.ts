@@ -1,3 +1,4 @@
+import { updateTspPrice } from "../tsp/update-prices";
 import type {
   ActivityCreate,
   ActivityImport,
@@ -810,7 +811,32 @@ export async function runSync(ctx: AddonContext): Promise<SyncRunResult> {
         }
       }
     }
-
+    try {
+      const result = await updateTspPrice(ctx);
+    
+      run.outcomes.push({
+        plaidAccountId: "tsp-price",
+        name: "TSP C Fund (TSPC)",
+        kind: "INVESTMENTS",
+        imported: 0,
+        duplicates: 0,
+        skippedRows: 0,
+        note: result,
+      });
+    } catch (error) {
+      run.outcomes.push({
+        plaidAccountId: "tsp-price",
+        name: "TSP C Fund (TSPC)",
+        kind: "INVESTMENTS",
+        imported: 0,
+        duplicates: 0,
+        skippedRows: 0,
+        error:
+          error instanceof Error
+            ? error.message
+            : String(error),
+      });
+    }
     await ctx.api.storage.set(STATE_KEY, JSON.stringify(state));
   } catch (error) {
     run.error = error instanceof Error ? error.message : String(error);
