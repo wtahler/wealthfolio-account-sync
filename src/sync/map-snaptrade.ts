@@ -21,6 +21,22 @@ const SWEEP_PATTERN = /^[A-Z]{2,4}XX$/;
 const FDIC_SWEEP_PATTERN = /^FDIC\d+$/i;
 const CORE_ACCOUNT_PATTERN = /core account|fdic insured deposit/i;
 
+/**
+ * Map brokerage-specific security identifiers to their
+ * corresponding market-data symbols.
+ *
+ * TODO: Move these mappings into per-account configuration.
+ */
+const SYMBOL_ALIASES: Record<string, string> = {
+  OFW2: "VITSX",
+};
+
+function normalizeSymbol(symbol: string): string {
+  const cleaned = symbol.trim().toUpperCase();
+
+  return SYMBOL_ALIASES[cleaned] ?? cleaned;
+}
+
 /** True when a BUY/SELL/REI/TRANSFER row is just cash sweeping in/out of a
  *  core cash vehicle (not a real position). NOT consulted for cash activity
  *  types (INTEREST/DIVIDEND/CONTRIBUTION/…), whose own branches force an empty
@@ -82,7 +98,9 @@ export function mapSnapTradeActivities(
   });
 
   for (const activity of sorted) {
-    const symbol = (activity.symbol?.symbol ?? "").trim();
+    const symbol = normalizeSymbol(
+      activity.symbol?.symbol ?? "",
+    );
     const units = activity.units ?? 0;
     const absUnits = Math.abs(units);
     const absAmount = Math.abs(activity.amount ?? 0);
@@ -360,7 +378,9 @@ export function buildSnapTradeBaseline(
   );
 
   for (const activity of sortedRows) {
-    const symbol = (activity.symbol ?? "").trim();
+    const symbol = normalizeSymbol(
+      activity.symbol ?? "",
+    );
 
     if (!symbol) continue;
 
@@ -406,9 +426,9 @@ export function buildSnapTradeBaseline(
   let cashAnchor = 0;
 
   for (const position of positions) {
-    const symbol = (
-      position.symbol?.symbol?.symbol ?? ""
-    ).trim();
+    const symbol = normalizeSymbol(
+      position.symbol?.symbol?.symbol ?? "",
+    );
 
     const currentUnits = position.units ?? 0;
 
