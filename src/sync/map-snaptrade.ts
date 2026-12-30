@@ -225,15 +225,19 @@ export function mapSnapTradeActivities(
       case "CAPITAL_GAINS_SHORT":
       case "DIVIDEND":
       case "STOCK_DIVIDEND":
-        if (type === "DIVIDEND" && symbol === "VITSX") {
-          console.log("SnapTrade dividend:", {
+        if (
+          type === "DIVIDEND" &&
+          symbol === "VITSX"
+        ) {
+          skipped.push({
             id: activity.id,
-            date: activity.trade_date,
-            symbol,
-            units: activity.units,
-            amount: activity.amount,
-            price: activity.price,
-            description: activity.description,
+            reason:
+              `DIAGNOSTIC DIVIDEND: ` +
+              `date=${activity.trade_date}, ` +
+              `symbol=${symbol}, ` +
+              `units=${activity.units ?? "null"}, ` +
+              `amount=${activity.amount ?? "null"}, ` +
+              `price=${activity.price ?? "null"}`,
           });
         }
         if (type === "STOCK_DIVIDEND" && symbol && absUnits > 0) {
