@@ -64,6 +64,10 @@ export async function updateTspPrice(
   const response = await ctx.api.network.request({
     url: TSP_URL,
     method: "GET",
+    headers: {
+      Accept: "text/csv,text/plain,*/*",
+      "User-Agent": "Mozilla/5.0",
+    },
   });
 
   if (response.status !== 200) {
