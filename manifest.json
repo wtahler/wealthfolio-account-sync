@@ -9,7 +9,7 @@
   "minWealthfolioVersion": "3.6.2",
   "enabled": true,
   "network": {
-    "allowedHosts": ["sandbox.plaid.com", "production.plaid.com", "api.snaptrade.com", "www.tsp.gov", "tsp.gov"]
+    "allowedHosts": ["sandbox.plaid.com", "production.plaid.com", "api.snaptrade.com", "raw.githubusercontent.com"]
   },
   "permissions": [
     {
