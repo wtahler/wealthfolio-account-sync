@@ -9,9 +9,19 @@
   "minWealthfolioVersion": "3.6.2",
   "enabled": true,
   "network": {
-    "allowedHosts": ["sandbox.plaid.com", "production.plaid.com", "api.snaptrade.com"]
+    "allowedHosts": ["sandbox.plaid.com", "production.plaid.com", "api.snaptrade.com", "www.tsp.gov", "tsp.gov"]
   },
   "permissions": [
+    {
+      "category": "assets",
+      "functions": ["getProfile"],
+      "purpose": "Identify the manually priced TSP C Fund security"
+    },
+    {
+      "category": "quotes",
+      "functions": ["getHistory", "update"],
+      "purpose": "Retrieve and update TSP C Fund share prices"
+    },
     {
       "category": "accounts",
       "functions": ["getAll", "create"],
@@ -30,7 +40,7 @@
     {
       "category": "network",
       "functions": ["request"],
-      "purpose": "Fetch account data from the Plaid and SnapTrade APIs"
+      "purpose": "Fetch account data from Plaid and SnapTrade and daily TSP fund prices"
     }
   ],
   "hostDependencies": {
