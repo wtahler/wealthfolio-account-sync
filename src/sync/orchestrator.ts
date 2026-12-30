@@ -166,6 +166,7 @@ function toCreate(r: ActivityImport, manual: boolean): ActivityCreate {
   return {
     accountId: r.accountId,
     activityType: r.activityType,
+    subtype: r.subtype,
     activityDate:
       typeof r.date === "string"
         ? r.date
@@ -653,7 +654,9 @@ async function syncSnapTradeAccounts(
         );
         rows.unshift(...baseline);
       }
-
+      rows.forEach((r, index) => {
+        r.lineNumber = index + 1;
+      });
       const { imported, duplicates, invalid, invalidExample, manual } =
         await importRows(ctx, rows);
       outcome.imported = imported;
@@ -671,6 +674,13 @@ async function syncSnapTradeAccounts(
         ]
           .filter(Boolean)
           .join("; ") || undefined;
+      if (invalid > 0) {
+        throw new Error(
+          `${invalid} transaction(s) rejected during import: ` +
+          (invalidExample ?? "unknown validation error"),
+        );
+      }
+      
       if (isNew) state.baselined.push(m.plaidAccountId);
       state.snapCheckpoints[m.plaidAccountId] = today;
     } catch (error) {
