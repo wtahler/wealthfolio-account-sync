@@ -225,21 +225,6 @@ export function mapSnapTradeActivities(
       case "CAPITAL_GAINS_SHORT":
       case "DIVIDEND":
       case "STOCK_DIVIDEND":
-        if (
-          type === "DIVIDEND" &&
-          symbol === "VITSX"
-        ) {
-          skipped.push({
-            id: activity.id,
-            reason:
-              `DIAGNOSTIC DIVIDEND: ` +
-              `date=${activity.trade_date}, ` +
-              `symbol=${symbol}, ` +
-              `units=${activity.units ?? "null"}, ` +
-              `amount=${activity.amount ?? "null"}, ` +
-              `price=${activity.price ?? "null"}`,
-          });
-        }
         if (type === "STOCK_DIVIDEND" && symbol && absUnits > 0) {
           rows.push(
             row(
@@ -253,6 +238,30 @@ export function mapSnapTradeActivities(
                 quantity: absUnits,
                 unitPrice: price,
                 amount: absAmount,
+              },
+            ),
+          );
+        } else if (
+          type === "DIVIDEND" &&
+          symbol &&
+          absUnits > 0 &&
+          absAmount > 0
+        ) {
+          // SnapTrade provides reinvested shares and dividend cash.
+          // Example: 0.115 shares acquired with a $15.74 dividend.
+          rows.push(
+            row(
+              activity,
+              wfAccountId,
+              fallbackCurrency,
+              n,
+              "DIVIDEND",
+              symbol,
+              {
+                subtype: "DRIP",
+                amount: absAmount,
+                quantity: absUnits,
+                unitPrice: absAmount / absUnits,
               },
             ),
           );
@@ -410,6 +419,12 @@ export function buildSnapTradeBaseline(
       case "BUY":
       case "TRANSFER_IN":
         calculation.netActivity += quantity;
+        break;
+      
+      case "DIVIDEND":
+        if (activity.subtype === "DRIP") {
+          calculation.netActivity += quantity;
+        }
         break;
 
       case "SELL":
