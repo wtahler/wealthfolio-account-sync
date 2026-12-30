@@ -304,11 +304,54 @@ export function mapSnapTradeActivities(
         break;
       case "ADVISOR FEE":
       case "FEE":
-        rows.push(
-          row(activity, wfAccountId, fallbackCurrency, n, "FEE", "", {
-            amount: absAmount,
-          }),
-        );
+        if (symbol && units < 0 && absAmount > 0) {
+          // Shares liquidated to pay a fee.
+          // The sale adds cash; the fee consumes that cash.
+          rows.push(
+            row(
+              activity,
+              wfAccountId,
+              fallbackCurrency,
+              n,
+              "SELL",
+              symbol,
+              {
+                quantity: absUnits,
+                unitPrice: absAmount / absUnits,
+                amount: absAmount,
+              },
+            ),
+          );
+
+          rows.push(
+            row(
+              activity,
+              wfAccountId,
+              fallbackCurrency,
+              n,
+              "FEE",
+              "",
+              {
+                amount: absAmount,
+              },
+            ),
+          );
+        } else {
+          // Ordinary cash fee.
+          rows.push(
+            row(
+              activity,
+              wfAccountId,
+              fallbackCurrency,
+              n,
+              "FEE",
+              "",
+              {
+                amount: absAmount,
+              },
+            ),
+          );
+        }
         break;
       case "TRANSFER":
       case "ROLLOVER (INCOMING)":
