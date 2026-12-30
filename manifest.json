@@ -18,6 +18,11 @@
       "purpose": "Identify the manually priced TSP C Fund security"
     },
     {
+      "category": "portfolio",
+      "functions": ["getHoldings"],
+      "purpose": "Find the existing TSPC holding"
+    },
+    {
       "category": "quotes",
       "functions": ["getHistory", "update"],
       "purpose": "Retrieve and update TSP C Fund share prices"
