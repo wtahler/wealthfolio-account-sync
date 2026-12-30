@@ -66,8 +66,14 @@ function row(
   activityType: ActivityType,
   symbol: string,
   extra: Partial<ActivityImport>,
+  suffix = "",
 ): ActivityImport {
   const label = (activity.description ?? activity.type).slice(0, 80);
+
+  const transactionId = suffix
+    ? `${activity.id}:${suffix}`
+    : activity.id;
+
   return {
     accountId: wfAccountId,
     currency: activity.currency?.code ?? fallbackCurrency,
@@ -75,7 +81,7 @@ function row(
     date: (activity.trade_date ?? activity.settlement_date ?? "").slice(0, 10),
     symbol,
     fee: activity.fee ?? 0,
-    comment: `${label} [snaptrade:${activity.id}]`,
+    comment: `${label} [snaptrade:${transactionId}]`,
     lineNumber,
     isValid: false,
     isDraft: false,
@@ -305,8 +311,7 @@ export function mapSnapTradeActivities(
       case "ADVISOR FEE":
       case "FEE":
         if (symbol && units < 0 && absAmount > 0) {
-          // Shares liquidated to pay a fee.
-          // The sale adds cash; the fee consumes that cash.
+          // Sell shares to fund the fee.
           rows.push(
             row(
               activity,
@@ -319,10 +324,13 @@ export function mapSnapTradeActivities(
                 quantity: absUnits,
                 unitPrice: absAmount / absUnits,
                 amount: absAmount,
+                fee: 0,
               },
+              "SELL",
             ),
           );
-
+      
+          // Record the actual fee expense.
           rows.push(
             row(
               activity,
@@ -333,11 +341,12 @@ export function mapSnapTradeActivities(
               "",
               {
                 amount: absAmount,
+                fee: 0,
               },
+              "FEE",
             ),
           );
         } else {
-          // Ordinary cash fee.
           rows.push(
             row(
               activity,
