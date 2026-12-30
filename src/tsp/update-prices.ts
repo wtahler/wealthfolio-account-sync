@@ -123,7 +123,7 @@ export async function updateTspPrice(
     return `TSPC already current: $${latest.price.toFixed(4)} (${latest.date})`;
   }
 
-  const timestamp = `${latest.date}T00:00:00Z`;
+  const timestamp = `${latest.date}T21:00:00Z`;
 
   await ctx.api.quotes.update(assetId, {
     id: existing?.id ?? crypto.randomUUID(),
