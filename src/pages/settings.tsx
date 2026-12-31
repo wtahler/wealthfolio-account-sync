@@ -1,4 +1,5 @@
 import type { AddonContext } from "@wealthfolio/addon-sdk";
+import { backfillTspPrices } from "../tsp/backfill-prices";
 import {
   Badge,
   Button,
@@ -775,7 +776,64 @@ function SyncCard({ ctx, hasLinks }: { ctx: AddonContext; hasLinks: boolean }) {
     </Card>
   );
 }
+function TspHistoryCard({ ctx }: { ctx: AddonContext }) {
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState("");
 
+  const runBackfill = async () => {
+    setRunning(true);
+    setResult("");
+
+    try {
+      const outcome = await backfillTspPrices(ctx);
+
+      setResult(
+        `${outcome.imported} prices imported, ` +
+        `${outcome.skipped} already present, ` +
+        `${outcome.remaining} remaining.`,
+      );
+
+      ctx.api.toast.success("TSP historical price batch completed");
+    } catch (error) {
+      setResult(
+        error instanceof Error ? error.message : String(error),
+      );
+
+      ctx.api.toast.error("TSP historical price import failed");
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>TSP C Fund History</CardTitle>
+        <CardDescription>
+          Import historical C Fund share prices into the existing
+          TSPC security. Share quantities are not modified.
+        </CardDescription>
+      </CardHeader>
+
+      <CardContent className="space-y-3">
+        <Button
+          onClick={() => void runBackfill()}
+          disabled={running}
+        >
+          {running
+            ? "Importing…"
+            : "Backfill next 50 historical prices"}
+        </Button>
+
+        {result && (
+          <p className="text-muted-foreground text-sm">
+            {result}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 export function SettingsPage({ ctx }: { ctx: AddonContext }) {
   const configured = useConfigured(ctx);
   const snapConfigured = useSnapTradeConfigured(ctx);
@@ -804,6 +862,7 @@ export function SettingsPage({ ctx }: { ctx: AddonContext }) {
           {configured.data && <ConnectCard ctx={ctx} />}
           <SnapTradeCard ctx={ctx} compact={Boolean(snapConfigured.data)} />
           <AlphaVantageCard ctx={ctx} />
+          <TspHistoryCard ctx={ctx} />
           {showAccounts && <AccountsCard ctx={ctx} />}
           {showAccounts && <SyncCard ctx={ctx} hasLinks={hasLinks} />}
         </>
