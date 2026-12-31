@@ -9,7 +9,7 @@
   "minWealthfolioVersion": "3.6.2",
   "enabled": true,
   "network": {
-    "allowedHosts": ["sandbox.plaid.com", "production.plaid.com", "api.snaptrade.com", "raw.githubusercontent.com"]
+    "allowedHosts": ["sandbox.plaid.com", "production.plaid.com", "api.snaptrade.com", "raw.githubusercontent.com", "www.alphavantage.co"]
   },
   "permissions": [
     {
@@ -45,7 +45,7 @@
     {
       "category": "network",
       "functions": ["request"],
-      "purpose": "Fetch account data from Plaid and SnapTrade and daily TSP fund prices"
+      "purpose": "Fetch Plaid and SnapTrade account data, TSP prices, and Alpha Vantage stock split information"
     }
   ],
   "hostDependencies": {
