@@ -21,7 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@wealthfolio/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   useAccountMapping,
   useAutoSyncHours,
@@ -302,7 +302,24 @@ function ConnectCard({ ctx }: { ctx: AddonContext }) {
 function AlphaVantageCard({ ctx }: { ctx: AddonContext }) {
   const [apiKey, setApiKey] = useState("");
   const [saving, setSaving] = useState(false);
+  const [configured, setConfigured] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+  
+    void ctx.api.secrets
+      .get("alphavantage-api-key")
+      .then((key) => {
+        if (active) setConfigured(Boolean(key));
+      })
+      .catch(() => {
+        if (active) setConfigured(false);
+      });
+  
+    return () => {
+      active = false;
+    };
+  }, [ctx]);
   const saveKey = async () => {
     const key = apiKey.trim();
     if (!key) return;
@@ -311,7 +328,7 @@ function AlphaVantageCard({ ctx }: { ctx: AddonContext }) {
 
     try {
       await ctx.api.secrets.set("alphavantage-api-key", key);
-
+      setConfigured(true);
       ctx.api.toast.success("Alpha Vantage API key saved");
       setApiKey("");
     } catch (error) {
@@ -330,7 +347,12 @@ function AlphaVantageCard({ ctx }: { ctx: AddonContext }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Alpha Vantage</CardTitle>
+        <CardTitle>
+          Alpha Vantage{" "}
+          {configured && (
+            <Badge className="ml-2">Configured</Badge>
+          )}
+        </CardTitle>
         <CardDescription>
           API key for automatically resolving stock split ratios.
           The key is stored securely in Wealthfolio.
@@ -340,7 +362,11 @@ function AlphaVantageCard({ ctx }: { ctx: AddonContext }) {
       <CardContent>
         <div className="flex items-center gap-3">
           <Input
-            placeholder="Alpha Vantage API key"
+            placeholder={
+              configured
+                ? "API key (unchanged)"
+                : "Alpha Vantage API key"
+            }
             type="password"
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
