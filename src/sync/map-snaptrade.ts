@@ -93,6 +93,7 @@ export function mapSnapTradeActivities(
   activities: SnapTradeActivity[],
   wfAccountId: string,
   fallbackCurrency: string,
+  splitRatios: Map<string, number> = new Map(),
 ): SnapTradeMapResult {
   const rows: ActivityImport[] = [];
   const skipped: { id: string; reason: string }[] = [];
@@ -157,27 +158,34 @@ export function mapSnapTradeActivities(
             ""
           ).slice(0, 10);
         
-          if (symbol === "VUG" && splitDate === "2026-04-21") {
-            rows.push(
-              row(
-                activity,
-                wfAccountId,
-                fallbackCurrency,
-                n,
-                "SPLIT",
-                symbol,
-                {
-                  amount: 6,
-                  fee: 0,
-                },
-              ),
+          const key = `${symbol}:${splitDate}`;
+          const ratio = splitRatios.get(key);
+        
+          if (
+            ratio === undefined ||
+            !Number.isFinite(ratio) ||
+            ratio <= 0 ||
+            ratio === 1
+          ) {
+            throw new Error(
+              `Unresolved stock split: ${symbol} on ${splitDate}`
             );
-          } else {
-            skipped.push({
-              id: activity.id,
-              reason: `Unknown split: ${symbol} on ${splitDate}`,
-            });
           }
+        
+          rows.push(
+            row(
+              activity,
+              wfAccountId,
+              fallbackCurrency,
+              n,
+              "SPLIT",
+              symbol,
+              {
+                amount: ratio,
+                fee: 0,
+              },
+            ),
+          );
         
           break;
         }
