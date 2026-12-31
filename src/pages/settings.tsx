@@ -1,5 +1,8 @@
 import type { AddonContext } from "@wealthfolio/addon-sdk";
-import { backfillTspPrices } from "../tsp/backfill-prices";
+import {
+    backfillTspPrices,
+    type BackfillProgress,
+  } from "../tsp/backfill-prices";
 import {
   Badge,
   Button,
@@ -22,7 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from "@wealthfolio/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   useAccountMapping,
   useAutoSyncHours,
@@ -776,30 +779,31 @@ function SyncCard({ ctx, hasLinks }: { ctx: AddonContext; hasLinks: boolean }) {
     </Card>
   );
 }
+// In src/pages/settings.tsx, replace the existing TspHistoryCard with this.
+// Also change the import to: import { backfillTspPrices, type BackfillProgress } from "../tsp/backfill-prices";
+// Also add useRef to your React import.
 function TspHistoryCard({ ctx }: { ctx: AddonContext }) {
   const [running, setRunning] = useState(false);
-  const [result, setResult] = useState("");
+  const [progress, setProgress] = useState<BackfillProgress | null>(null);
+  const [message, setMessage] = useState("");
+  const cancelRef = useRef(false);
 
   const runBackfill = async () => {
+    cancelRef.current = false;
     setRunning(true);
-    setResult("");
-
+    setMessage("");
+    setProgress(null);
     try {
-      const outcome = await backfillTspPrices(ctx);
-
-      setResult(
-        `${outcome.imported} prices imported, ` +
-        `${outcome.skipped} already present, ` +
-        `${outcome.remaining} remaining.`,
+      const result = await backfillTspPrices(
+        ctx,
+        setProgress,
+        () => cancelRef.current,
       );
-
-      ctx.api.toast.success("TSP historical price batch completed");
+      setMessage(result.cancelled ? "Stopped. Run again to resume." : "Historical backfill complete.");
+      if (!result.cancelled) ctx.api.toast.success("TSP C Fund history imported");
     } catch (error) {
-      setResult(
-        error instanceof Error ? error.message : String(error),
-      );
-
-      ctx.api.toast.error("TSP historical price import failed");
+      setMessage(error instanceof Error ? error.message : String(error));
+      ctx.api.toast.error("TSP backfill stopped; run again to resume");
     } finally {
       setRunning(false);
     }
@@ -809,31 +813,33 @@ function TspHistoryCard({ ctx }: { ctx: AddonContext }) {
     <Card>
       <CardHeader>
         <CardTitle>TSP C Fund History</CardTitle>
-        <CardDescription>
-          Import historical C Fund share prices into the existing
-          TSPC security. Share quantities are not modified.
-        </CardDescription>
+        <CardDescription>One-time historical price import for TSPC. Does not change holdings or transactions.</CardDescription>
       </CardHeader>
-
       <CardContent className="space-y-3">
-        <Button
-          onClick={() => void runBackfill()}
-          disabled={running}
-        >
-          {running
-            ? "Importing…"
-            : "Backfill next 50 historical prices"}
-        </Button>
-
-        {result && (
-          <p className="text-muted-foreground text-sm">
-            {result}
-          </p>
+        <div className="flex gap-2">
+          <Button onClick={() => void runBackfill()} disabled={running}>
+            {running ? "Importing history…" : "Backfill all C Fund prices"}
+          </Button>
+          {running && (
+            <Button variant="outline" onClick={() => { cancelRef.current = true; }}>
+              Stop
+            </Button>
+          )}
+        </div>
+        {progress && (
+          <div className="space-y-2">
+            <progress className="w-full" max={100} value={progress.percent} aria-label="Historical price import progress" />
+            <p className="text-sm" aria-live="polite">
+              {progress.percent}% complete · {progress.imported} imported · {progress.skipped} already present · {progress.remaining} remaining
+            </p>
+          </div>
         )}
+        {message && <p className="text-muted-foreground text-sm">{message}</p>}
       </CardContent>
     </Card>
   );
 }
+
 export function SettingsPage({ ctx }: { ctx: AddonContext }) {
   const configured = useConfigured(ctx);
   const snapConfigured = useSnapTradeConfigured(ctx);
