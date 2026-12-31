@@ -299,7 +299,65 @@ function ConnectCard({ ctx }: { ctx: AddonContext }) {
     </Card>
   );
 }
+function AlphaVantageCard({ ctx }: { ctx: AddonContext }) {
+  const [apiKey, setApiKey] = useState("");
+  const [saving, setSaving] = useState(false);
 
+  const saveKey = async () => {
+    const key = apiKey.trim();
+    if (!key) return;
+
+    setSaving(true);
+
+    try {
+      await ctx.api.secrets.set("alphavantage-api-key", key);
+
+      ctx.api.toast.success("Alpha Vantage API key saved");
+      setApiKey("");
+    } catch (error) {
+      ctx.api.toast.error(
+        `Failed to save API key: ${
+          error instanceof Error
+            ? error.message
+            : String(error)
+        }`,
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Alpha Vantage</CardTitle>
+        <CardDescription>
+          API key for automatically resolving stock split ratios.
+          The key is stored securely in Wealthfolio.
+        </CardDescription>
+      </CardHeader>
+
+      <CardContent>
+        <div className="flex items-center gap-3">
+          <Input
+            placeholder="Alpha Vantage API key"
+            type="password"
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            className="w-72"
+          />
+
+          <Button
+            onClick={() => void saveKey()}
+            disabled={!apiKey.trim() || saving}
+          >
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 function SnapTradeCard({
   ctx,
   compact,
@@ -719,6 +777,7 @@ export function SettingsPage({ ctx }: { ctx: AddonContext }) {
           <CredentialsCard ctx={ctx} compact={Boolean(configured.data)} />
           {configured.data && <ConnectCard ctx={ctx} />}
           <SnapTradeCard ctx={ctx} compact={Boolean(snapConfigured.data)} />
+          <AlphaVantageCard ctx={ctx} />
           {showAccounts && <AccountsCard ctx={ctx} />}
           {showAccounts && <SyncCard ctx={ctx} hasLinks={hasLinks} />}
         </>
