@@ -1,4 +1,5 @@
 import { updateTspPrice } from "../tsp/update-prices";
+import { lookupSplitRatio } from "../snaptrade/split-lookup";
 import type {
   ActivityCreate,
   ActivityImport,
@@ -621,10 +622,52 @@ async function syncSnapTradeAccounts(
         start,
         today,
       );
+      
+      // Resolve stock splits before mapping transactions.
+      const splitRatios = new Map<string, number>();
+      
+      for (const activity of activities) {
+        if (activity.type?.toUpperCase() !== "SPLIT") {
+          continue;
+        }
+      
+        const symbol = (
+          activity.symbol?.symbol ?? ""
+        ).trim().toUpperCase();
+      
+        const splitDate = (
+          activity.trade_date ??
+          activity.settlement_date ??
+          ""
+        ).slice(0, 10);
+      
+        if (!symbol || !splitDate) {
+          throw new Error(
+            `Stock split missing symbol or date: ${activity.id}`
+          );
+        }
+      
+        const key = `${symbol}:${splitDate}`;
+      
+        // Avoid repeated lookups for the same event.
+        if (splitRatios.has(key)) {
+          continue;
+        }
+      
+        const ratio = await lookupSplitRatio(
+          ctx,
+          symbol,
+          splitDate,
+        );
+      
+        splitRatios.set(key, ratio);
+      }
+      
       const { rows, skipped } = mapSnapTradeActivities(
         activities,
         m.wfAccountId,
         currency,
+        splitRatios,
       );
       outcome.skippedRows = skipped.length;
       const unsafeSkipped = skipped.filter(
