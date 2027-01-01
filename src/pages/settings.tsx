@@ -779,11 +779,9 @@ function SyncCard({ ctx, hasLinks }: { ctx: AddonContext; hasLinks: boolean }) {
     </Card>
   );
 }
-// In src/pages/settings.tsx, replace the existing TspHistoryCard with this.
-// Also change the import to: import { backfillTspPrices, type BackfillProgress } from "../tsp/backfill-prices";
-// Also add useRef to your React import.
 function TspHistoryCard({ ctx }: { ctx: AddonContext }) {
   const [running, setRunning] = useState(false);
+  const [startDate, setStartDate] = useState("");
   const [progress, setProgress] = useState<BackfillProgress | null>(null);
   const [message, setMessage] = useState("");
   const cancelRef = useRef(false);
@@ -798,6 +796,7 @@ function TspHistoryCard({ ctx }: { ctx: AddonContext }) {
         ctx,
         setProgress,
         () => cancelRef.current,
+        startDate || undefined,
       );
       setMessage(result.cancelled ? "Stopped. Run again to resume." : "Historical backfill complete.");
       if (!result.cancelled) ctx.api.toast.success("TSP C Fund history imported");
@@ -813,12 +812,22 @@ function TspHistoryCard({ ctx }: { ctx: AddonContext }) {
     <Card>
       <CardHeader>
         <CardTitle>TSP C Fund History</CardTitle>
-        <CardDescription>One-time historical price import for TSPC. Does not change holdings or transactions.</CardDescription>
+        <CardDescription>
+          One-time historical price import for TSPC. Does not change holdings or transactions. Leave start date blank to start from your earliest TSPC holding date; for full multi-decade history, Wealthfolio&apos;s Market Data → Quote Import UI imports in a single batch.
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            disabled={running}
+            className="w-auto"
+            aria-label="Backfill start date (optional)"
+          />
           <Button onClick={() => void runBackfill()} disabled={running}>
-            {running ? "Importing history…" : "Backfill all C Fund prices"}
+            {running ? "Importing history…" : "Backfill C Fund prices"}
           </Button>
           {running && (
             <Button variant="outline" onClick={() => { cancelRef.current = true; }}>
@@ -831,6 +840,7 @@ function TspHistoryCard({ ctx }: { ctx: AddonContext }) {
             <progress className="w-full" max={100} value={progress.percent} aria-label="Historical price import progress" />
             <p className="text-sm" aria-live="polite">
               {progress.percent}% complete · {progress.imported} imported · {progress.skipped} already present · {progress.remaining} remaining
+              {progress.startDate ? ` · from ${progress.startDate}` : ""}
             </p>
           </div>
         )}
