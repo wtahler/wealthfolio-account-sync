@@ -3,6 +3,7 @@ import {
     backfillTspPrices,
     type BackfillProgress,
   } from "../tsp/backfill-prices";
+import { TSP_FUNDS, type TspFundConfig } from "../tsp/funds";
 import {
   Badge,
   Button,
@@ -780,40 +781,49 @@ function SyncCard({ ctx, hasLinks }: { ctx: AddonContext; hasLinks: boolean }) {
   );
 }
 function TspHistoryCard({ ctx }: { ctx: AddonContext }) {
-  const [running, setRunning] = useState(false);
+  const [runningSymbol, setRunningSymbol] = useState<string | null>(null);
   const [startDate, setStartDate] = useState("");
   const [progress, setProgress] = useState<BackfillProgress | null>(null);
   const [message, setMessage] = useState("");
   const cancelRef = useRef(false);
 
-  const runBackfill = async () => {
+  const running = runningSymbol !== null;
+
+  const runBackfill = async (fund: TspFundConfig) => {
     cancelRef.current = false;
-    setRunning(true);
+    setRunningSymbol(fund.symbol);
     setMessage("");
     setProgress(null);
     try {
       const result = await backfillTspPrices(
         ctx,
+        fund,
         setProgress,
         () => cancelRef.current,
         startDate || undefined,
       );
-      setMessage(result.cancelled ? "Stopped. Run again to resume." : "Historical backfill complete.");
-      if (!result.cancelled) ctx.api.toast.success("TSP C Fund history imported");
+      setMessage(
+        result.cancelled
+          ? `${fund.symbol}: stopped. Run again to resume.`
+          : `${fund.symbol}: historical backfill complete.`,
+      );
+      if (!result.cancelled) {
+        ctx.api.toast.success(`${fund.label} history imported`);
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
-      ctx.api.toast.error("TSP backfill stopped; run again to resume");
+      ctx.api.toast.error(`${fund.symbol} backfill stopped; run again to resume`);
     } finally {
-      setRunning(false);
+      setRunningSymbol(null);
     }
   };
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>TSP C Fund History</CardTitle>
+        <CardTitle>TSP Fund History</CardTitle>
         <CardDescription>
-          One-time historical price import for TSPC. Does not change holdings or transactions. Leave start date blank to start from your earliest TSPC holding date; for full multi-decade history, Wealthfolio&apos;s Market Data → Quote Import UI imports in a single batch.
+          One-time historical price import for held TSP funds ({TSP_FUNDS.map((f) => f.symbol).join(", ")}). Does not change holdings or transactions. Leave start date blank to start from each fund&apos;s earliest holding date; for full multi-decade history, Wealthfolio&apos;s Market Data → Quote Import UI imports in a single batch.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -826,9 +836,17 @@ function TspHistoryCard({ ctx }: { ctx: AddonContext }) {
             className="w-auto"
             aria-label="Backfill start date (optional)"
           />
-          <Button onClick={() => void runBackfill()} disabled={running}>
-            {running ? "Importing history…" : "Backfill C Fund prices"}
-          </Button>
+          {TSP_FUNDS.map((fund) => (
+            <Button
+              key={fund.symbol}
+              onClick={() => void runBackfill(fund)}
+              disabled={running}
+            >
+              {runningSymbol === fund.symbol
+                ? `Importing ${fund.symbol}…`
+                : `Backfill ${fund.label} (${fund.symbol})`}
+            </Button>
+          ))}
           {running && (
             <Button variant="outline" onClick={() => { cancelRef.current = true; }}>
               Stop
@@ -839,7 +857,7 @@ function TspHistoryCard({ ctx }: { ctx: AddonContext }) {
           <div className="space-y-2">
             <progress className="w-full" max={100} value={progress.percent} aria-label="Historical price import progress" />
             <p className="text-sm" aria-live="polite">
-              {progress.percent}% complete · {progress.imported} imported · {progress.skipped} already present · {progress.remaining} remaining
+              {progress.symbol}: {progress.percent}% complete · {progress.imported} imported · {progress.skipped} already present · {progress.remaining} remaining
               {progress.startDate ? ` · from ${progress.startDate}` : ""}
             </p>
           </div>

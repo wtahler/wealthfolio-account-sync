@@ -1,4 +1,4 @@
-import { updateTspPrice } from "../tsp/update-prices";
+import { updateTspPrices } from "../tsp/update-prices";
 import { lookupSplitRatio } from "../snaptrade/split-lookup";
 import type {
   ActivityCreate,
@@ -858,21 +858,24 @@ export async function runSync(ctx: AddonContext): Promise<SyncRunResult> {
       }
     }
     try {
-      const result = await updateTspPrice(ctx);
-    
-      run.outcomes.push({
-        plaidAccountId: "tsp-price",
-        name: "TSP C Fund (TSPC)",
-        kind: "INVESTMENTS",
-        imported: 0,
-        duplicates: 0,
-        skippedRows: 0,
-        note: result,
-      });
+      const tspResults = await updateTspPrices(ctx);
+
+      for (const r of tspResults) {
+        run.outcomes.push({
+          plaidAccountId: `tsp-price:${r.fund.symbol.toLowerCase()}`,
+          name: `${r.fund.label} (${r.fund.symbol})`,
+          kind: "INVESTMENTS",
+          imported: 0,
+          duplicates: 0,
+          skippedRows: 0,
+          ...(r.note ? { note: r.note } : {}),
+          ...(r.error ? { error: r.error } : {}),
+        });
+      }
     } catch (error) {
       run.outcomes.push({
         plaidAccountId: "tsp-price",
-        name: "TSP C Fund (TSPC)",
+        name: "TSP Funds",
         kind: "INVESTMENTS",
         imported: 0,
         duplicates: 0,

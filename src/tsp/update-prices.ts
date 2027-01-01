@@ -1,66 +1,38 @@
 import type { AddonContext } from "@wealthfolio/addon-sdk";
+import {
+  findTspHoldings,
+  parseTspColumn,
+  TSP_FUNDS,
+  TSP_URL,
+  type TspFundConfig,
+} from "./funds";
 
-const TSP_URL =
-  "https://raw.githubusercontent.com/CAshad0w/tsp-share-price-history/main/data/tsp-share-price-history.csv";
-
-interface TspPrice {
-  date: string;
-  price: number;
+export interface TspPriceUpdateOutcome {
+  fund: TspFundConfig;
+  note?: string;
+  error?: string;
 }
 
-function parseTspCsv(csv: string): TspPrice {
-  const lines = csv
-    .replace(/^\uFEFF/, "")
-    .trim()
-    .split(/\r?\n/);
-
-  const headers = lines[0]
-    .split(",")
-    .map((h) => h.trim().replace(/^"|"$/g, ""));
-
-  const dateIndex = headers.findIndex(
-    (h) => h.toLowerCase() === "date",
-  );
-
-  const priceIndex = headers.findIndex(
-    (h) => h.toLowerCase() === "c fund",
-  );
-
-  if (dateIndex < 0 || priceIndex < 0) {
-    throw new Error(
-      `Unexpected TSP CSV columns: ${headers.join(", ")}`,
-    );
-  }
-
-  const prices: TspPrice[] = [];
-
-  for (const line of lines.slice(1)) {
-    const fields = line.split(",");
-
-    const date = fields[dateIndex]?.trim();
-    const price = Number(fields[priceIndex]);
-
-    if (
-      /^\d{4}-\d{2}-\d{2}$/.test(date ?? "") &&
-      Number.isFinite(price) &&
-      price > 0
-    ) {
-      prices.push({ date, price });
-    }
-  }
-
-  if (!prices.length) {
-    throw new Error("No valid C Fund prices found");
-  }
-
-  prices.sort((a, b) => b.date.localeCompare(a.date));
-
-  return prices[0];
-}
-
-export async function updateTspPrice(
+/**
+ * Download the TSP CSV once, locate held TSP funds (TSPC, TSPL2050, TSPL2055),
+ * and update the latest quote for each held fund. Funds not currently held in
+ * any account are skipped without failing the sync.
+ */
+export async function updateTspPrices(
   ctx: AddonContext,
-): Promise<string> {
+): Promise<TspPriceUpdateOutcome[]> {
+  const holdings = await findTspHoldings(
+    ctx,
+    TSP_FUNDS.map((f) => f.symbol),
+  );
+
+  const heldFunds = TSP_FUNDS.filter((f) =>
+    holdings.has(f.symbol.toUpperCase()),
+  );
+  if (!heldFunds.length) {
+    return [];
+  }
+
   const response = await ctx.api.network.request({
     url: TSP_URL,
     method: "GET",
@@ -71,74 +43,72 @@ export async function updateTspPrice(
   });
 
   if (response.status !== 200) {
-    throw new Error(
-      `TSP price download failed: HTTP ${response.status}`,
-    );
+    throw new Error(`TSP price download failed: HTTP ${response.status}`);
   }
 
-  const latest = parseTspCsv(response.body);
-  const ageDays =
-    (Date.now() - new Date(`${latest.date}T00:00:00Z`).getTime()) /
-    86_400_000;
-  
-  if (ageDays > 5) {
-    throw new Error(
-      `TSP mirror is stale: latest price is from ${latest.date}`,
-    );
-  }
+  const outcomes: TspPriceUpdateOutcome[] = [];
 
-  // Find TSPC among the user's existing holdings.
-  const accounts = await ctx.api.accounts.getAll();
+  for (const fund of heldFunds) {
+    const holding = holdings.get(fund.symbol.toUpperCase())!;
+    try {
+      const prices = parseTspColumn(response.body, fund.csvColumn);
+      if (!prices.length) {
+        throw new Error(`No valid ${fund.label} prices found`);
+      }
 
-  let assetId: string | undefined;
+      const latest = prices[prices.length - 1];
+      const ageDays =
+        (Date.now() - new Date(`${latest.date}T00:00:00Z`).getTime()) /
+        86_400_000;
 
-  for (const account of accounts) {
-    const holdings = await ctx.api.portfolio.getHoldings(
-      account.id,
-    );
+      if (ageDays > 5) {
+        throw new Error(
+          `TSP mirror is stale: latest ${fund.symbol} price is from ${latest.date}`,
+        );
+      }
 
-    const holding = holdings.find(
-      (h) =>
-        h.instrument?.symbol?.toUpperCase() === "TSPC",
-    );
+      const history = await ctx.api.quotes.getHistory(holding.assetId);
+      const existing = history.find(
+        (q) => q.timestamp.slice(0, 10) === latest.date,
+      );
 
-    if (holding?.instrument?.id) {
-      assetId = holding.instrument.id;
-      break;
+      if (existing && existing.close === latest.price) {
+        outcomes.push({
+          fund,
+          note: `${fund.symbol} already current: $${latest.price.toFixed(4)} (${latest.date})`,
+        });
+        continue;
+      }
+
+      const timestamp = `${latest.date}T21:00:00Z`;
+      const id = existing?.id ?? `${holding.assetId}_${latest.date}_MANUAL`;
+
+      await ctx.api.quotes.update(holding.assetId, {
+        id,
+        assetId: holding.assetId,
+        timestamp,
+        createdAt: existing?.createdAt ?? timestamp,
+        dataSource: "MANUAL",
+        open: latest.price,
+        high: latest.price,
+        low: latest.price,
+        close: latest.price,
+        adjclose: latest.price,
+        volume: 0,
+        currency: "USD",
+      });
+
+      outcomes.push({
+        fund,
+        note: `${fund.symbol} updated: $${latest.price.toFixed(4)} (${latest.date})`,
+      });
+    } catch (error) {
+      outcomes.push({
+        fund,
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 
-  if (!assetId) {
-    throw new Error("TSPC holding not found");
-  }
-
-  const history = await ctx.api.quotes.getHistory(assetId);
-
-  // Check whether this date already exists.
-  const existing = history.find(
-    (q) => q.timestamp.slice(0, 10) === latest.date,
-  );
-
-  if (existing && existing.close === latest.price) {
-    return `TSPC already current: $${latest.price.toFixed(4)} (${latest.date})`;
-  }
-
-  const timestamp = `${latest.date}T21:00:00Z`;
-
-  await ctx.api.quotes.update(assetId, {
-    id: existing?.id ?? crypto.randomUUID(),
-    assetId,
-    timestamp,
-    createdAt: existing?.createdAt ?? timestamp,
-    dataSource: "MANUAL",
-    open: latest.price,
-    high: latest.price,
-    low: latest.price,
-    close: latest.price,
-    adjclose: latest.price,
-    volume: 0,
-    currency: "USD",
-  });
-
-  return `TSPC updated: $${latest.price.toFixed(4)} (${latest.date})`;
+  return outcomes;
 }

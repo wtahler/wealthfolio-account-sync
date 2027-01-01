@@ -15,17 +15,17 @@
     {
       "category": "assets",
       "functions": ["getProfile"],
-      "purpose": "Identify the manually priced TSP C Fund security"
+      "purpose": "Identify manually priced TSP fund securities (TSPC, TSPL2050, TSPL2055)"
     },
     {
       "category": "portfolio",
       "functions": ["getHoldings"],
-      "purpose": "Find the existing TSPC holding"
+      "purpose": "Find existing TSP fund holdings (TSPC, TSPL2050, TSPL2055)"
     },
     {
       "category": "quotes",
       "functions": ["getHistory", "update"],
-      "purpose": "Retrieve and update TSP C Fund share prices"
+      "purpose": "Retrieve and update TSP fund share prices (TSPC, TSPL2050, TSPL2055)"
     },
     {
       "category": "accounts",
