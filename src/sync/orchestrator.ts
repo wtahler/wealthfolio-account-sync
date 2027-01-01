@@ -189,6 +189,9 @@ function toCreate(r: ActivityImport, manual: boolean): ActivityCreate {
     currency: r.currency,
     fee: r.fee,
     comment: r.comment,
+    ...(r.isExternal === true
+      ? { metadata: JSON.stringify({ flow: { is_external: true } }) }
+      : {}),
   };
 }
 

@@ -5,8 +5,8 @@
   "description": "Auto-sync bank, credit, and brokerage accounts via Plaid and SnapTrade",
   "author": "Marco Lagos",
   "main": "dist/addon.js",
-  "sdkVersion": "3.6.2",
-  "minWealthfolioVersion": "3.6.2",
+  "sdkVersion": "3.8.0",
+  "minWealthfolioVersion": "3.8.0",
   "enabled": true,
   "network": {
     "allowedHosts": ["sandbox.plaid.com", "production.plaid.com", "api.snaptrade.com", "raw.githubusercontent.com", "www.alphavantage.co"]
@@ -50,7 +50,7 @@
   ],
   "hostDependencies": {
     "@tanstack/react-query": "^5.90.0",
-    "@wealthfolio/addon-sdk": "^3.6.2",
+    "@wealthfolio/addon-sdk": "^3.8.0",
     "@wealthfolio/ui": "^3.6.0",
     "date-fns": "^4.1.0",
     "lucide-react": "^0.561.0",

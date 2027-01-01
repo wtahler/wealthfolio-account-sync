@@ -377,7 +377,8 @@ export function mapSnapTradeActivities(
         const inbound =
           type === "ROLLOVER (INCOMING)" ||
           type === "EXTERNAL_ASSET_TRANSFER_IN" ||
-          (type !== "EXTERNAL_ASSET_TRANSFER_OUT" && units > 0);
+          (type !== "EXTERNAL_ASSET_TRANSFER_OUT" &&
+            (units !== 0 ? units > 0 : (activity.amount ?? 0) > 0));
 
         // Fidelity contributions are external transfers into the account.
         const isContribution =
@@ -387,9 +388,10 @@ export function mapSnapTradeActivities(
             (activity.description ?? "").trim(),
           );
 
-        // Explicitly external SnapTrade transfers are also external.
+        // Explicitly external SnapTrade transfers and incoming rollovers are external.
         const isExternal =
           isContribution ||
+          type === "ROLLOVER (INCOMING)" ||
           type === "EXTERNAL_ASSET_TRANSFER_IN" ||
           type === "EXTERNAL_ASSET_TRANSFER_OUT";
 
@@ -621,6 +623,7 @@ export function buildSnapTradeBaseline(
         `Baseline position ` +
         `[snaptrade:baseline:${snapAccountId}:${symbol}]`,
       lineNumber: 0,
+      isExternal: true,
       isValid: false,
       isDraft: false,
     });
