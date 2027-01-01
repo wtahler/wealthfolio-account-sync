@@ -378,6 +378,21 @@ export function mapSnapTradeActivities(
           type === "ROLLOVER (INCOMING)" ||
           type === "EXTERNAL_ASSET_TRANSFER_IN" ||
           (type !== "EXTERNAL_ASSET_TRANSFER_OUT" && units > 0);
+
+        // Fidelity contributions are external transfers into the account.
+        const isContribution =
+          type === "TRANSFER" &&
+          inbound &&
+          /^contribution\b/i.test(
+            (activity.description ?? "").trim(),
+          );
+
+        // Explicitly external SnapTrade transfers are also external.
+        const isExternal =
+          isContribution ||
+          type === "EXTERNAL_ASSET_TRANSFER_IN" ||
+          type === "EXTERNAL_ASSET_TRANSFER_OUT";
+
         if (symbol && absUnits > 0) {
           rows.push(
             row(
@@ -387,7 +402,12 @@ export function mapSnapTradeActivities(
               n,
               inbound ? "TRANSFER_IN" : "TRANSFER_OUT",
               symbol,
-              { quantity: absUnits, unitPrice: price, amount: absAmount },
+              {
+                quantity: absUnits,
+                unitPrice: price,
+                amount: absAmount,
+                ...(isExternal ? { isExternal: true } : {}),
+              },
             ),
           );
         } else {
@@ -399,10 +419,14 @@ export function mapSnapTradeActivities(
               n,
               inbound ? "TRANSFER_IN" : "TRANSFER_OUT",
               "",
-              { amount: absAmount },
+              {
+                amount: absAmount,
+                ...(isExternal ? { isExternal: true } : {}),
+              },
             ),
           );
         }
+
         break;
       }
       default:
