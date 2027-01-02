@@ -50,7 +50,7 @@ export async function backfillTspPrices(
   const holdings = await findTspHoldings(ctx, [fund.symbol]);
   const holding = holdings.get(fund.symbol.toUpperCase());
   if (!holding) {
-    throw new Error(`${fund.symbol} holding not found`);
+    throw new Error(`${fund.symbol} holding or transaction not found`);
   }
 
   const effectiveStart = explicitStart ?? holding.earliestDate;

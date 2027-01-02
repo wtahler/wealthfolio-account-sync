@@ -34,8 +34,8 @@
     },
     {
       "category": "activities",
-      "functions": ["checkImport", "import", "saveMany"],
-      "purpose": "Import bank and investment transactions with duplicate detection"
+      "functions": ["search", "checkImport", "import", "saveMany"],
+      "purpose": "Find historical transactions for TSP fund securities and import bank and investment transactions with duplicate detection"
     },
     {
       "category": "secrets",

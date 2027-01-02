@@ -57,6 +57,9 @@ function earliestHoldingDate(holding: Holding): string | null {
 /**
  * Scan all accounts once and return the resolved assetId and earliest known
  * holding date for each requested TSP ticker symbol found.
+ * If a symbol is not found in active account holdings (e.g. closed positions),
+ * falls back to searching historical transactions to resolve the assetId and
+ * earliest transaction date.
  */
 export async function findTspHoldings(
   ctx: AddonContext,
@@ -83,6 +86,52 @@ export async function findTspHoldings(
       ) {
         existing.earliestDate = candidate;
       }
+    }
+  }
+
+  // Fall back to historical activities for any symbols not found in active holdings (e.g. closed positions)
+  for (const symbol of wanted) {
+    if (found.has(symbol)) continue;
+
+    try {
+      const searchRes = await ctx.api.activities.search(
+        1,
+        100,
+        { symbol },
+        "",
+        { id: "date", desc: false },
+      );
+
+      let matching = (searchRes?.data ?? []).filter(
+        (a) => a.assetSymbol?.toUpperCase() === symbol && Boolean(a.assetId),
+      );
+
+      if (matching.length === 0) {
+        const keywordRes = await ctx.api.activities.search(
+          1,
+          100,
+          {},
+          symbol,
+          { id: "date", desc: false },
+        );
+        matching = (keywordRes?.data ?? []).filter(
+          (a) => a.assetSymbol?.toUpperCase() === symbol && Boolean(a.assetId),
+        );
+      }
+
+      if (matching.length > 0) {
+        const assetId = matching[0].assetId;
+        let earliestDate: string | null = null;
+        for (const act of matching) {
+          const d = toIsoDate(act.date);
+          if (d && (!earliestDate || d < earliestDate)) {
+            earliestDate = d;
+          }
+        }
+        found.set(symbol, { assetId, earliestDate });
+      }
+    } catch {
+      // Ignore if search fails or activity permission is not granted
     }
   }
 
